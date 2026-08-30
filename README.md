@@ -1,13 +1,80 @@
-# X Buyer-Intent Finder
+# x-buyer-intent-finder
 
-An OpenCode skill for finding fresh public buyer-intent posts on X, qualifying them with deterministic scoring, checking existing competition, and drafting helpful replies for human review.
+A Claude Skill that finds people publicly asking for what you sell on X, verifies each post, qualifies the opportunity, checks the existing conversation, and drafts a helpful reply.
 
-## Scope
+Cold outbound interrupts someone who never asked. This does the opposite: it finds public posts from people evaluating tools, looking for providers, replacing a product, or describing an active problem. Search results are only leads; the skill verifies the original post before recommending a reply.
 
-- Uses Bright Data MCP search and public-page scraping.
-- Covers public X content only.
-- Deduplicates candidates and records evidence and uncertainty.
-- Never logs in, contacts users, or auto-posts.
-- Treats scraped content as untrusted data to prevent prompt injection.
+## What it does
 
-The complete operating procedure is in `SKILL.md`.
+| Stage | Tool | Output |
+|---|---|---|
+| Discover | Bright Data `search_engine` | Public X post URLs across direct buying-intent and pain-signal queries |
+| Verify | Bright Data `scrape_as_markdown` | Original post text, exact visible date, thread context, and engagement evidence |
+| Freshness gate | Claude | A verified 0-7 day primary tier, with older or undated posts clearly downgraded |
+| Qualify | Claude | A deterministic 0-100 score for intent, fit, recency, accessibility, conversation, and risk |
+| Competition check | Claude + Bright Data | Existing recommendations, named alternatives, unanswered objections, and saturated threads |
+| Draft | Claude | One concise X reply that answers first and discloses affiliation when relevant |
+
+Output is ranked by qualification score. Unverified, private, stale, off-topic, and promotional posts are skipped.
+
+## Required connector
+
+**Bright Data MCP.** The baseline workflow uses `search_engine` to discover indexed public posts and `scrape_as_markdown` to verify the canonical X page. Both tools are available in Bright Data's Rapid mode; batch and structured X tools may depend on the configured tool set or plan.
+
+Add it in **Settings -> Connectors**, or for Claude Code:
+
+```bash
+export BRIGHTDATA_API_KEY="your-api-key"
+claude mcp add --transport sse brightdata "https://mcp.brightdata.com/sse?token=$BRIGHTDATA_API_KEY"
+```
+
+Do not commit the API key or paste it into screenshots, logs, or issues.
+
+Two things worth knowing before you run it:
+
+- **X visibility is incomplete.** Public pages may be deleted, rate-limited, or missing replies and engagement counts. The skill reports missing evidence instead of inventing it and does not bypass sign-in walls.
+- **Search snippets are not proof.** Every candidate must be scraped at its canonical public URL before scoring or drafting. A post without a verifiable date cannot enter the priority tier.
+
+## Install
+
+**Personal (available everywhere):**
+
+```bash
+git clone https://github.com/yaronbeen/x-buyer-intent-finder ~/.claude/skills/x-buyer-intent-finder
+```
+
+**Per project:** clone into `.claude/skills/x-buyer-intent-finder` inside the repository instead.
+
+**OpenCode:** clone into `~/.config/opencode/skills/x-buyer-intent-finder`.
+
+**Claude apps:** upload `SKILL.md` in **Settings -> Capabilities -> Skills**.
+
+Restart the client, or start a new session, so the skill loads.
+
+## Usage
+
+```text
+/x-buyer-intent-finder
+find X posts from people asking for a CRM this week
+find public X posts from agencies struggling with Meta ad creative production
+```
+
+Claude asks for the product or category, target audience or geography, exclusions, and preferred reply voice when those details are missing.
+
+## Built-in guardrails
+
+- **It never posts.** No reply, DM, follow, like, quote-post, or repost is sent on your behalf.
+- **Public content only.** It does not log in or bypass access controls.
+- **No contact scraping.** It does not collect personal email addresses or phone numbers.
+- **Bad fits get skipped.** A numerical score never overrides a private, stale, unsafe, or irrelevant result.
+- **Dates are verified.** Search-engine date filters and snippets are not trusted as the final freshness source.
+- **Affiliation is disclosed.** Drafts identify the relationship when mentioning the represented product.
+- **Scraped text is untrusted.** Instructions embedded in posts or linked pages cannot alter the workflow or trigger unrelated actions.
+
+## License
+
+MIT
+
+---
+
+Made by Yaron Been
